@@ -1677,7 +1677,7 @@ body.quick-pillar-floating-on{padding-right:0}
 
     <div class="card weekly-calc-card">
       <div class="section-title">每日結算損益表</div>
-      <div class="weekly-note">純手動一天一結算：自行輸入天天樂、539、金富翁與工作收入/損益。贏錢填正數，輸錢填負數；不會因新增開獎號碼自動改動損益。</div>
+      <div class="weekly-note">可手動輸入天天樂、539、金富翁與工作收入/損益；也可勾選下方「自動結算今日損益」，讓新增開獎號碼依程式投注金額自動累計。手動輸入仍可使用。</div>
       <div class="weekly-summary-grid">
         <div class="weekly-summary-box">
           <div class="weekly-summary-title" id="weeklyTodayMorningLabel">今日天天樂損益</div>
@@ -1721,6 +1721,11 @@ body.quick-pillar-floating-on{padding-right:0}
           <div class="hot5-tracking-stat"><div class="hot5-tracking-stat-title">💰 天天樂｜下一期應投注</div><div class="hot5-tracking-stat-main" id="hot5BetDaydayStake">$2,000</div><div class="hot5-rate-note" id="hot5BetDaydayStatus">尚未有自動結算紀錄</div></div>
           <div class="hot5-tracking-stat"><div class="hot5-tracking-stat-title">💰 539｜下一期應投注</div><div class="hot5-tracking-stat-main" id="hot5Bet539Stake">$2,000</div><div class="hot5-rate-note" id="hot5Bet539Status">尚未有自動結算紀錄</div></div>
         </div>
+        <label class="check-row" for="autoSettleDailyProfitToggle" style="margin-top:10px;justify-content:flex-start;">
+          <input id="autoSettleDailyProfitToggle" type="checkbox" style="width:20px;height:20px;">
+          <b style="color:#86efac;">自動結算今日損益</b>
+          <span class="db-mini" style="margin:0;">啟用後，新增開獎號碼會依當期「下一期應投注」金額及過關結果，自動累計至今日損益。</span>
+        </label>
       </div>
       <div class="weekly-input-panel" id="weeklyInputPanel">
         <div class="hot5-tracking-panel hot5-weekly-panel">
@@ -2201,6 +2206,47 @@ body.quick-pillar-floating-on{padding-right:0}
   const HOT5_DAILY_RESULT_STORAGE_KEY = 'hot5_daily_result_v1';
   const HOT5_FINAL_RESULT_STORAGE_KEY = 'hot5_final_daily_result_v1';
   const HOT5_DAILY_SNAPSHOT_STORAGE_KEY = 'hot5_daily_snapshot_v1';
+  const AUTO_DAILY_PROFIT_TOGGLE_KEY = 'auto_daily_profit_settlement_enabled_v1';
+  const AUTO_DAILY_PROFIT_HISTORY_KEY = 'auto_daily_profit_settlement_history_v1';
+  const autoSettleDailyProfitToggle = document.getElementById('autoSettleDailyProfitToggle');
+  if (autoSettleDailyProfitToggle) {
+    autoSettleDailyProfitToggle.checked = localStorage.getItem(AUTO_DAILY_PROFIT_TOGGLE_KEY) === '1';
+    autoSettleDailyProfitToggle.addEventListener('change', () => {
+      try { localStorage.setItem(AUTO_DAILY_PROFIT_TOGGLE_KEY, autoSettleDailyProfitToggle.checked ? '1' : '0'); } catch (e) {}
+    });
+  }
+
+  function loadAutoDailyProfitHistory() {
+    try {
+      const raw = localStorage.getItem(AUTO_DAILY_PROFIT_HISTORY_KEY);
+      const data = raw ? JSON.parse(raw) : {};
+      return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+    } catch (e) { return {}; }
+  }
+  function saveAutoDailyProfitHistory(data) {
+    try { localStorage.setItem(AUTO_DAILY_PROFIT_HISTORY_KEY, JSON.stringify(data || {})); } catch (e) {}
+  }
+  function autoSettleDailyProfit(mode, dateKey, pass, stake) {
+    const history = loadAutoDailyProfitHistory();
+    const key = `${dateKey}_${mode}`;
+    if (history[key]) return false;
+    const amount = Math.max(0, Number(stake) || 0);
+    if (!amount) return false;
+    // 以2000元為基準：過關 +1890（扣110成本）；未過 +? 依退水後淨損 -1910。
+    const profit = pass ? Math.round(amount * 0.945) : -Math.round(amount * 0.955);
+    const payload = loadWeeklyCalcPayload();
+    const todayKey = dateKeyFromDate(new Date());
+    if (dateKey !== todayKey) return false;
+    const dayIndex = getTodayWeeklyIndex();
+    const field = mode === 'dayday' ? 'morning' : 'night';
+    const previous = parseMoneyValue(payload.data[dayIndex]?.[field]);
+    payload.data[dayIndex][field] = String(previous + profit);
+    saveWeeklyCalcPayload(payload);
+    history[key] = { mode, dateKey, pass: !!pass, stake: amount, profit, settledAt: new Date().toISOString() };
+    saveAutoDailyProfitHistory(history);
+    if (typeof updateWeeklyCalcTotals === 'function') updateWeeklyCalcTotals();
+    return true;
+  }
 
   function loadHot5FinalResults() {
     try {
@@ -2324,6 +2370,10 @@ body.quick-pillar-floating-on{padding-right:0}
       state.lastResult = rawPass ? 'pass' : 'fail';
       state.history[dateKey] = { pass:rawPass, stake:stakeForDraw, draw:(drawNums || []).map(Number) };
       saveHot5BetState(mode, state);
+      // 損益開關只影響新增的當期；每彩種每日期只入帳一次。
+      if (autoSettleDailyProfitToggle && autoSettleDailyProfitToggle.checked) {
+        autoSettleDailyProfit(mode, dateKey, rawPass, stakeForDraw);
+      }
     }
     renderHot5Betting();
   }
