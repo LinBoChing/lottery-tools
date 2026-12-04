@@ -1,8 +1,20 @@
 {
   "game": "dayday",
-  "updated_at": "2026-12-02T22:42:32+00:00",
-  "count": 125,
+  "updated_at": "2026-12-04T01:58:55+00:00",
+  "count": 126,
   "draws": [
+    {
+      "date": "2026/12/03",
+      "issue": "12079",
+      "nums": [
+        3,
+        4,
+        6,
+        13,
+        38
+      ],
+      "source": "https://sc888.net/index.php?s=/LotteryFan/index"
+    },
     {
       "date": "2026/12/02",
       "issue": "12078",
