@@ -1,8 +1,20 @@
 {
   "game": "539",
-  "updated_at": "2026-12-11T06:34:54+00:00",
-  "count": 114,
+  "updated_at": "2026-12-12T20:43:09+00:00",
+  "count": 115,
   "draws": [
+    {
+      "date": "2026/12/12",
+      "issue": "",
+      "nums": [
+        12,
+        16,
+        30,
+        32,
+        33
+      ],
+      "source": "https://www.lotto-8.com/listlto539bbk.asp"
+    },
     {
       "date": "2026/12/10",
       "issue": "",
