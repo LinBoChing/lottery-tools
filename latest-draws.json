@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-12T20:43:09+00:00",
+  "updated_at": "2026-12-13T09:05:45+00:00",
   "games": {
     "539": {
       "date": "2026/12/12",
@@ -14,14 +14,14 @@
       "source": "https://www.lotto-8.com/listlto539bbk.asp"
     },
     "dayday": {
-      "date": "2026/12/12",
-      "issue": "12088",
+      "date": "2026/12/13",
+      "issue": "12089",
       "nums": [
-        3,
-        5,
-        14,
-        25,
-        31
+        7,
+        13,
+        27,
+        32,
+        37
       ],
       "source": "https://sc888.net/index.php?s=/LotteryFan/index"
     }
