@@ -1711,11 +1711,11 @@ body.quick-pillar-floating-on{padding-right:0}
         <button class="btn btn-dark" id="clearWeeklyCalcBtn" type="button">清除試算表</button>
       </div>
       <div class="hot5-tracking-panel hot5-today-panel">
-        <div class="hot5-tracking-title">🔥 今日原始五碼｜長期累積 <button class="btn btn-dark" id="resetOriginalHot5StatsBtn" type="button" style="width:auto;padding:6px 10px;font-size:12px;margin-left:8px;">原始五碼統計重置</button></div>
-        <div class="hot5-tracking-note">只顯示今天。新增開獎資料後會自動判斷：5支原始五碼全部沒開＝過；至少開出1支＝沒過。下方按鈕保留作為人工更正紀錄用途。</div>
+        <div class="hot5-tracking-title">🔥 今日最長連續五不出倒｜長期累積 <button class="btn btn-dark" id="resetOriginalHot5StatsBtn" type="button" style="width:auto;padding:6px 10px;font-size:12px;margin-left:8px;">五不出統計重置</button></div>
+        <div class="hot5-tracking-note">以當日產生的第一組最高連續倒五碼作為追蹤組合。新增開獎資料後自動判斷：五碼全部沒開＝過；至少開出1支＝沒過。若最高紀錄有多組，資料庫區會列出最多10組。</div>
         <div class="hot5-today-row">
-          <div class="hot5-today-card"><div class="hot5-today-label">天天樂｜原始五碼</div><div id="hot5TodayDaydayNumbers" style="font-weight:900;color:#fcd34d;text-align:center;margin-bottom:6px;">尚未產生</div><div id="hot5TodayDayday"></div></div>
-          <div class="hot5-today-card"><div class="hot5-today-label">539｜原始五碼</div><div id="hot5Today539Numbers" style="font-weight:900;color:#fcd34d;text-align:center;margin-bottom:6px;">尚未產生</div><div id="hot5Today539"></div></div>
+          <div class="hot5-today-card"><div class="hot5-today-label">天天樂｜最長連續倒</div><div id="hot5TodayDaydayNumbers" style="font-weight:900;color:#fcd34d;text-align:center;margin-bottom:6px;">尚未產生</div><div id="hot5TodayDayday"></div></div>
+          <div class="hot5-today-card"><div class="hot5-today-label">539｜最長連續倒</div><div id="hot5Today539Numbers" style="font-weight:900;color:#fcd34d;text-align:center;margin-bottom:6px;">尚未產生</div><div id="hot5Today539"></div></div>
         </div>
         <div class="hot5-tracking-stats">
           <div class="hot5-tracking-stat"><div class="hot5-tracking-stat-title">💰 天天樂｜下一期應投注</div><div class="hot5-tracking-stat-main" id="hot5BetDaydayStake">$2,000</div><div class="hot5-rate-note" id="hot5BetDaydayStatus">尚未有自動結算紀錄</div></div>
@@ -1731,7 +1731,7 @@ body.quick-pillar-floating-on{padding-right:0}
         <div class="hot5-tracking-panel hot5-weekly-panel">
           <div class="hot5-tracking-title">🔥 過熱五支｜整週補登／修改</div>
           <div class="hot5-tracking-note">平常只看今天；需要補登或修改過去幾天時，按上方「展開整週明細」即可在這裡逐日補改。資料仍會長期累積。</div>
-          <div class="hot5-tracking-head" style="grid-template-columns:78px repeat(2,minmax(0,1fr));"><div>日期</div><div style="text-align:center">天天樂｜原始五碼</div><div style="text-align:center">539｜原始五碼</div></div>
+          <div class="hot5-tracking-head" style="grid-template-columns:78px repeat(2,minmax(0,1fr));"><div>日期</div><div style="text-align:center">天天樂｜最長連續倒</div><div style="text-align:center">539｜最長連續倒</div></div>
           <div class="hot5-tracking-grid" id="hot5TrackingBody"></div>
         </div>
         <div class="weekly-today-note" id="weeklyTodayNote">整週明細預設收起。</div>
@@ -1811,7 +1811,7 @@ body.quick-pillar-floating-on{padding-right:0}
           </div>
           <div class="hot5-panel" id="dailyHot5Panel">
             <div class="hot5-head">
-              <div class="hot5-title">🔥 每日過熱五支</div>
+              <div class="hot5-title">🔥 歷史最長連續五不出倒</div>
               <button class="btn btn-dark" id="refreshDailyHot5Btn" type="button" style="width:auto;padding:7px 10px;font-size:12px;">重新計算</button>
             </div>
             <div class="hot5-grid">
@@ -1826,7 +1826,7 @@ body.quick-pillar-floating-on{padding-right:0}
                 <div id="hot5539Detail" class="hot5-detail"></div>
               </div>
             </div>
-            <div class="hot5-note">原始五碼算法：各彩種分開統計資料庫最新5期，依開出次數由高至低取前5名；同次數以遺漏期數較少者優先，再以號碼小者優先。</div>
+            <div class="hot5-note">選號算法：遍歷所有575,757組五碼，從最新期往回計算連續倒（每期至少開出1支），遇到五碼全沒開就停止；最高連倒同分最多顯示10組。</div>
           </div>
 
           <div class="db-mini">資料會存在這台裝置的瀏覽器 localStorage；首次開啟自動補齊舊資料日期，日後手動新增號碼時自動填日期（539 星期日除外）；重新開啟 APP 仍會保留。切換 539 / 天天樂後，會自動把該彩種資料帶入下方百期欄位，最新一期永遠在最上方。</div>
@@ -2310,7 +2310,7 @@ body.quick-pillar-floating-on{padding-right:0}
     const all = loadHot5DailySnapshots();
     if (all[dateKey]?.[mode]?.algorithm === HOT5_ORIGINAL_ALGORITHM && all[dateKey]?.[mode]?.raw?.length === 5) return;
     const result = calcOriginalHot5ForMode(mode);
-    const raw = result && !result.insufficient ? result.top.slice(0,5).map(x => Number(x.n)) : [];
+    const raw = result && !result.insufficient && result.combinations?.length ? result.combinations[0].numbers.map(Number) : [];
     if (raw.length === 5) saveHot5DailySnapshot(mode, dateKey, raw);
   }
 
@@ -2380,7 +2380,7 @@ body.quick-pillar-floating-on{padding-right:0}
 
 
   document.getElementById('resetOriginalHot5StatsBtn')?.addEventListener('click', () => {
-    if (!confirm('確定重置原始五碼的過關統計？只會清除過／沒過紀錄，不會刪除原始五碼或開獎資料。')) return;
+    if (!confirm('確定重置最長連續五不出的過關統計？只會清除過／沒過紀錄，不會刪除五不出組合或開獎資料。')) return;
     localStorage.removeItem(HOT5_DAILY_RESULT_STORAGE_KEY);
     renderWeeklyHot5Checks();
   });
@@ -2447,12 +2447,16 @@ body.quick-pillar-floating-on{padding-right:0}
     const formatRaw = (mode) => {
       ensureHot5SnapshotFromCurrentDisplay(mode, today);
       const snap = loadHot5DailySnapshots()[today]?.[mode];
-      return snap?.raw?.length === 5
-        ? snap.raw.map(n => String(n).padStart(2,'0')).join('、')
-        : '資料不足（需要至少5筆有效開獎資料）';
+      if (!snap?.raw || snap.raw.length !== 5) {
+        return '資料不足（需要至少5筆有效開獎資料）';
+      }
+      const numbers = snap.raw.map(n => String(n).padStart(2,'0')).join('、');
+      const lossInfo = calcLongestNoHitFiveGroups(mode);
+      const streak = lossInfo && !lossInfo.insufficient ? Number(lossInfo.maxStreak) || 0 : 0;
+      return `${numbers}<br><span style="display:inline-block;margin-top:4px;padding:3px 9px;border-radius:999px;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;font-size:12px;font-weight:900;">連倒 ${streak} 期</span>`;
     };
-    if (rawDayday) rawDayday.textContent = formatRaw('dayday');
-    if (raw539) raw539.textContent = formatRaw('539');
+    if (rawDayday) rawDayday.innerHTML = formatRaw('dayday');
+    if (raw539) raw539.innerHTML = formatRaw('539');
 
     const all = loadHot5DailyResults();
     const finalAll = loadHot5FinalResults();
@@ -8228,57 +8232,31 @@ ${settleRecord.analysisLines.join('\n')}`;
     };
   }
 
-  // 每日原始五碼：各彩種分開統計資料庫最新5期，
-  // 依開出次數由高至低取前5名；同次數以遺漏期數較少者優先，再以號碼小者優先。
-  const HOT5_ORIGINAL_ALGORITHM = 'latest-5-highest-count-v2';
+  // 五不出「連續倒」：每期只要五碼任一碼開出就是倒；從最新期往回連續計數。
+  // 遍歷 C(39,5)=575757 組，取最長連倒，並列最多10組（字典序）。
+  const HOT5_ORIGINAL_ALGORITHM = 'longest-consecutive-five-loss-v2';
   function calcOriginalHot5ForMode(mode) {
     const records = loadDrawDb(mode);
-    // 資料庫順序為最新一期在前；只納入恰有5個不同有效號碼的紀錄，最多採計最新5期。
-    const draws = records
-      .map(r => Array.isArray(r.nums)
-        ? r.nums.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 39)
-        : [])
-      .filter(nums => nums.length === 5 && new Set(nums).size === 5)
-      .slice(0, 5);
-
-    if (draws.length < 5) {
-      return { mode, draws:draws.length, top:[], ranked:[], insufficient:true };
-    }
-
-    const rows = [];
-    for (let n = 1; n <= 39; n++) {
-      let count = 0;
-      let missedPeriods = draws.length;
-      for (let i = 0; i < draws.length; i++) {
-        if (draws[i].includes(n)) {
-          count++;
-          if (missedPeriods === draws.length) missedPeriods = i;
-        }
+    const draws = records.map(r => Array.isArray(r.nums)
+      ? r.nums.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 39)
+      : []).filter(nums => nums.length === 5 && new Set(nums).size === 5);
+    if (!draws.length) return { mode, draws:0, combinations:[], totalCombinations:0, maxMiss:0, insufficient:true };
+    const masks = draws.map(nums => nums.reduce((m,n)=>m | (1n << BigInt(n-1)), 0n));
+    let best=-1, total=0, winners=[];
+    for(let a=1;a<=35;a++) for(let b=a+1;b<=36;b++)
+    for(let c=b+1;c<=37;c++) for(let d=c+1;d<=38;d++)
+    for(let e=d+1;e<=39;e++){
+      const mask=(1n<<BigInt(a-1))|(1n<<BigInt(b-1))|(1n<<BigInt(c-1))|(1n<<BigInt(d-1))|(1n<<BigInt(e-1));
+      let streak=0;
+      for(let i=0;i<masks.length;i++){
+        if((mask & masks[i])===0n) break; // 五碼全沒開＝過關，連倒中止
+        streak++;
       }
-      rows.push({ n, count, score:count, missedPeriods });
+      if(streak>best){best=streak;total=1;winners=[[a,b,c,d,e]];}
+      else if(streak===best){total++;if(winners.length<10)winners.push([a,b,c,d,e]);}
     }
-
-    // 次數多者優先；同次數先取目前遺漏較少者，再以號碼小者排序。
-    rows.sort((a,b) =>
-      (b.count - a.count) ||
-      (a.missedPeriods - b.missedPeriods) ||
-      (a.n - b.n)
-    );
-    const ranked = rows.map((row, idx) => ({ ...row, rank:idx + 1 }));
-    const top = ranked.slice(0, 5).map((row, idx) => ({
-      ...row,
-      selectionRank:idx + 1
-    }));
-
-    return {
-      mode,
-      draws:draws.length,
-      historyDraws:draws.length,
-      top,
-      ranked,
-      qualifiedCount:ranked.length,
-      insufficient:top.length < 5
-    };
+    return {mode,draws:draws.length,maxMiss:best,totalCombinations:total,
+      combinations:winners.map((numbers,i)=>({numbers,streak:best,rank:i+1})),insufficient:false};
   }
 
   // 第五模式選碼規則修訂：第1碼維持加權榜首；第2、3碼依最新一期候選新規則依序取前二。
@@ -8386,17 +8364,17 @@ ${settleRecord.analysisLines.join('\n')}`;
     const meta = document.getElementById(metaId);
     if (!main || !detail) return;
     const result = calcOriginalHot5ForMode(mode);
-    if (result.insufficient) {
-      main.innerHTML = '<span class="db-mini">資料不足，至少需要5筆有效開獎資料。</span>';
+    if (result.insufficient || !result.combinations.length) {
+      main.innerHTML = '<span class="db-mini">目前沒有可用的完整五碼組合。</span>';
       detail.innerHTML = '';
-      if (meta) meta.textContent = `目前 ${result.draws} 期`;
+      if (meta) meta.textContent = `資料庫 ${result.draws} 期`;
       return;
     }
-    main.innerHTML = result.top.map(x => `<span class="hot5-num">${String(x.n).padStart(2,'0')}</span>`).join('');
-    detail.innerHTML = result.top.map((x, idx) => `
-      <div class="hot5-detail-row"><span class="hot5-rank">#${idx+1}</span><b>${String(x.n).padStart(2,'0')}</b>｜近5期開出 <b>${x.count}</b> 次</div>
-    `).join('');
-    if (meta) meta.textContent = `最新5期｜實際採計${result.draws}期`;
+    main.innerHTML = result.combinations.map((combo, idx) => `<div style="display:flex;flex-wrap:wrap;gap:5px;margin:4px 0;"><span class="db-mini" style="min-width:24px;">#${idx+1}</span>${combo.numbers.map(n => `<span class="hot5-num">${String(n).padStart(2,'0')}</span>`).join('')}</div>`).join('');
+    detail.innerHTML = result.combinations.map((combo, idx) => `
+      <div class="hot5-detail-row"><span class="hot5-rank">#${idx+1}</span><b>${combo.numbers.map(n=>String(n).padStart(2,'0')).join('、')}</b>｜連續倒 <b>${combo.streak}</b> 期</div>
+    `).join('') + `<div class="db-mini" style="margin-top:7px;">最高紀錄共 ${result.totalCombinations.toLocaleString('zh-TW')} 組${result.totalCombinations > 10 ? '，畫面僅列前10組' : ''}。</div>`;
+    if (meta) meta.innerHTML = `<span style="display:inline-block;padding:4px 8px;border-radius:999px;background:rgba(239,68,68,.18);border:1px solid rgba(248,113,113,.75);color:#fca5a5;font-weight:900;font-size:12px;white-space:nowrap;">連續倒 ${result.maxMiss} 期</span>`;
   }
 
 
@@ -12877,6 +12855,23 @@ ${settleRecord.analysisLines.join('\n')}`;
     });
   }
 
+  function calcLongestNoHitFiveGroups(mode) {
+    const r=calcOriginalHot5ForMode(mode);
+    return {draws:r.draws,maxStreak:r.maxMiss,groups:r.combinations.map(x=>x.numbers),
+      totalCombinations:r.totalCombinations,insufficient:r.insufficient};
+  }
+
+  function longestNoHitFiveHTML(result) {
+    if (!result || result.insufficient || !result.groups.length) return '<div class="small-note">目前沒有有效開獎資料，無法計算連續倒五碼。</div>';
+    const groupHtml = result.groups.map((g,i)=>`<div style="padding:7px 0;border-top:1px solid rgba(51,65,85,.65);"><b style="color:#f8fafc;">第${i+1}組（連續倒 ${result.maxStreak} 期）：</b><b style="color:#86efac;font-size:16px;">${g.map(pad2).join('、')}</b></div>`).join('');
+    return `<div class="small-note" style="margin-top:10px;padding:10px 12px;border:1px solid rgba(34,197,94,.48);border-radius:10px;background:rgba(34,197,94,.08);line-height:1.8;">
+      <b style="color:#86efac;font-size:15px;">📌 最終五碼｜最新期起連續倒最長</b><br>
+      最長連續倒：<b style="color:#fcd34d;">${result.maxStreak} 期</b>｜採計有效歷史：${result.draws} 期｜同次數共 ${result.totalCombinations.toLocaleString('zh-TW')} 組（最多顯示10組）
+      ${groupHtml}
+      <span style="color:#94a3b8;">倒＝該期五碼至少開出1支；過＝五碼全沒開。從最新一期往回，遇到第一次過關就停止連倒計數。</span>
+    </div>`;
+  }
+
   function fixedBuildHeadPatternRecommendationHTML(recs, draws) {
     const all = [].concat(recs && recs.topTwo || [], recs && recs.third ? [recs.third] : []);
     if (!all.length) return '<div class="fixed-warning">目前沒有足夠資料產生第五模式推薦。</div>';
@@ -12884,9 +12879,10 @@ ${settleRecord.analysisLines.join('\n')}`;
     const headModeText = '前兩組：保留近10缺頭倒70%＋近5倒率30%，再納入近7期結構倒已發生 +6／未發生 −6。';
     const thirdModeText = '第三組：雙頭各自計算近7期結構倒加扣分，取兩頭平均；百期回補仍只作同分細排。';
     const hot5Result = calcDailyHot5ForMode(currentGameMode());
-    const hot5Info = fixedBuildHeadPatternHot5Global(recs, hot5Result);
-    if (hot5Result && !hot5Result.insufficient && Array.isArray(hot5Result.top) && hot5Result.top.length >= 5 && hot5Info && hot5Info.numbers && hot5Info.numbers.length === 5) {
-      saveHot5DailySnapshot(currentGameMode(), dateKeyFromDate(new Date()), hot5Result.top.slice(0,5).map(x => Number(x.n)), hot5Info.numbers.map(Number));
+    const hot5Info = calcLongestNoHitFiveGroups(currentGameMode());
+    if (hot5Result && !hot5Result.insufficient && Array.isArray(hot5Result.top) && hot5Result.top.length >= 5 && hot5Info && hot5Info.groups && hot5Info.groups.length) {
+      // 今日快照的最終五碼改用新方法；若有同次數組合，快照以排序後第一組作代表。
+      saveHot5DailySnapshot(currentGameMode(), dateKeyFromDate(new Date()), hot5Result.top.slice(0,5).map(x => Number(x.n)), hot5Info.groups[0].map(Number));
     }
 
     return `<div class="fixed-pair-card" style="border-color:rgba(34,197,94,.58);background:linear-gradient(135deg,rgba(34,197,94,.10),rgba(2,6,23,.92));">
@@ -12961,15 +12957,13 @@ ${settleRecord.analysisLines.join('\n')}`;
         }).join('')}
       </div>
       <div class="small-note" style="margin-top:10px;">第五模式優化：已取消百期硬門檻。0～3頭全部直接比較近期訊號：近10期完全未開該頭而倒佔70%最高權重，近5期過倒佔30%第二權重；最新期若也是缺頭倒另有小幅加成。若倒的那一期其實有開該頭，只因其餘號碼全單或全雙造成結構倒，該次不計入近10期缺頭加權；五碼全單或全雙亦不列入結構倒統計；另依最新7期是否發生該結構倒給予+6／−6分（無有效資料則0分）。只有近期權重接近／相同時，才用原方案五與百期回補等資料細排。所有分析只改推薦順序，不會改固定牌支。</div>
-      <div class="small-note" style="margin-top:10px;padding:10px 12px;border:1px solid rgba(245,158,11,.55);border-radius:10px;background:rgba(245,158,11,.08);line-height:1.8;">
-        <span style="display:none;"><b>最終五碼：</b>${hot5Info && hot5Info.numbers && hot5Info.numbers.length === 5 ? hot5Info.numbers.map(pad2).join('、') : '目前無完整最終五碼'}</span>
-        <b style="color:#bae6fd;">📌 原始五碼：</b><b style="color:#f8fafc;font-size:16px;">${hot5Result && Array.isArray(hot5Result.top) && hot5Result.top.length >= 5 ? hot5Result.top.slice(0,5).map(x => pad2(x.n)).join('、') : '目前無完整原始五碼'}</b>
-      </div>
+      ${longestNoHitFiveHTML(hot5Info)}
       <div class="clean-result-actions" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;">
         ${all.map((item,idx) => `<button class="btn btn-secondary head-pattern-recommend-copy-btn" data-head-pattern-recommend-index="${idx}" type="button">複製推薦${idx+1}</button>`).join('')}
       </div>
+      <div class="small-note" style="margin-top:8px;color:#fca5a5;">紅色複製鍵會從該推薦的三柱中，扣除上方「最終五碼」列表的第1組連續倒最長五碼；若並列多組，只扣第1組。</div>
       <div class="clean-result-actions" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px;">
-        ${all.map((item,idx) => `<button class="btn btn-danger head-pattern-recommend-original-hot5-copy-btn" data-head-pattern-recommend-original-hot5-index="${idx}" type="button">複製推薦${idx+1}（扣原始過熱1～5）</button>`).join('')}
+        ${all.map((item,idx) => `<button class="btn btn-danger head-pattern-recommend-original-hot5-copy-btn" data-head-pattern-recommend-original-hot5-index="${idx}" type="button">複製推薦${idx+1}（扣連續倒第1組）</button>`).join('')}
       </div>
     </div>`;
   }
@@ -13001,19 +12995,20 @@ ${settleRecord.analysisLines.join('\n')}`;
         if (!item || !Array.isArray(item.groups)) return;
         const old = btn.textContent;
         try {
-          const hot5Result = calcDailyHot5ForMode(currentGameMode());
-          if (!hot5Result || hot5Result.insufficient || !Array.isArray(hot5Result.top) || hot5Result.top.length < 5) {
-            alert('目前資料不足，尚未能取得完整的原始過熱排行1～5。');
+          const longestLoss = calcLongestNoHitFiveGroups(currentGameMode());
+          if (!longestLoss || longestLoss.insufficient || !Array.isArray(longestLoss.groups) || !longestLoss.groups.length) {
+            alert('目前資料不足，無法取得連續倒最長的第一組五碼。');
             return;
           }
-          const hot5 = new Set(hot5Result.top.slice(0, 5).map(x => Number(x.n)));
+          // 若最高連倒有多組並列，依使用者指定，只扣除列表第一組。
+          const firstGroup = new Set(longestLoss.groups[0].map(Number));
           const filteredGroups = item.groups.map(group =>
-            (Array.isArray(group) ? group : []).filter(n => !hot5.has(Number(n)))
+            (Array.isArray(group) ? group : []).filter(n => !firstGroup.has(Number(n)))
           );
-          const hotText = hot5Result.top.slice(0, 5).map(x => pad2(x.n)).join('、');
+          const firstGroupText = longestLoss.groups[0].map(pad2).join('、');
           await copyTextSmart(
             exportText(filteredGroups),
-            `已複製第五模式推薦${idx + 1}（扣原始過熱1～5）`
+            `已複製第五模式推薦${idx + 1}（扣連續倒第一組）`
           );
           btn.textContent = '已複製';
           setTimeout(() => { btn.textContent = old; }, 1200);
