@@ -19794,22 +19794,29 @@ if ('serviceWorker' in navigator) {
    if(feedback)feedback.textContent=removed?'已取消 '+String(n).padStart(2,'0')+'。':'已加入 '+String(n).padStart(2,'0')+'；'+(mode==='pillar'?'目前柱位：第'+(activeCol+1)+'柱。':'');
    return true;
  };
- // 由命中次數分組直接部署多個號碼；此 API 採「加入」而非切換，避免已選號碼被誤取消。
+ // 「開出N次」分組按鈕採雙向切換：第一次部署，重複點擊取消同一組號碼。
  window.quickPickDeployRankNumbers=function(rawNumbers){
    const nums=[...new Set((Array.isArray(rawNumbers)?rawNumbers:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=39))];
    if(!nums.length)return false;
+   let removed=false;
    if(mode==='pillar'){
      ensureBuckets();
-     nums.forEach(n=>{if(owner(n)<0)buckets[activeCol].add(n);});
+     // 若這組號碼目前全在作用中的柱位，第二次點擊就整組取消。
+     const allInActiveColumn=nums.every(n=>buckets[activeCol].has(n));
+     if(allInActiveColumn){nums.forEach(n=>buckets[activeCol].delete(n));removed=true;}
+     else{nums.forEach(n=>{if(owner(n)<0)buckets[activeCol].add(n);});}
      renderTabs();
    }else{
-     nums.forEach(n=>selected.add(n));
+     const allSelected=nums.every(n=>selected.has(n));
+     if(allSelected){nums.forEach(n=>selected.delete(n));removed=true;}
+     else{nums.forEach(n=>selected.add(n));}
    }
    renderGrid();refresh();
    const feedback=document.getElementById('quickCopyFeedback');
-   if(feedback)feedback.textContent='已將開出次數相同的 '+nums.map(n=>String(n).padStart(2,'0')).join('、')+' 部署至上方快速選號區'+(mode==='pillar'?'（第'+(activeCol+1)+'柱）':'')+'。';
+   if(feedback)feedback.textContent=(removed?'已取消部署：':'已部署：')+nums.map(n=>String(n).padStart(2,'0')).join('、')+(mode==='pillar'?'（第'+(activeCol+1)+'柱）':'')+'。';
    return true;
  };
+
  // 單碰、連碰均提供同一組可選號碼；單碰以逗號格式呈現，便於貼入多選輸入欄。
  renderGrid();refresh();
 })();
