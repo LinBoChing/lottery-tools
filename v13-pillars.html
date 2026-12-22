@@ -1979,7 +1979,7 @@ body.quick-pillar-floating-on{padding-right:0}
           <label for="quickManualColumnCount" style="margin-left:8px">手動輸入 X 柱</label>
           <input id="quickManualColumnCount" type="number" inputmode="numeric" min="1" max="39" step="1" value="3" aria-label="手動輸入柱數" style="width:68px;min-width:68px;padding:7px 8px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#f8fafc;font-weight:800;text-align:center">
           <button type="button" class="quick-fast-btn" id="quickManualSpreadBtn">平均隨機分柱</button>
-          <span class="quick-hint">先選號碼，再輸入柱數；按「平均隨機分柱」會將全部已選號碼洗牌並平均分配。</span>
+          <span class="quick-hint">先選號碼（未選號碼視為摘除），輸入柱數後按此鍵；系統會排除最新一期，反覆回測三種四星過關條件，將連續過關期數最高的分柱方案部署到上方。</span>
         </div>
         <div class="quick-fast-picks" aria-label="快速分類選號">
           <div class="quick-fast-row"><span class="quick-fast-label">頭數</span>
@@ -8031,6 +8031,8 @@ ${settleRecord.analysisLines.join('\n')}`;
     if (selected === 'multi_50_100_150') return rawDraws.slice(0, Math.min(150, rawDraws.length));
     return rawDraws.slice(0, Number(selected) || 100);
   }
+  // 提供快速選號區最佳分柱回測使用完整資料庫（最新一期仍排在第0筆）。
+  window.__quickGetOptimizationDraws = () => parseDraws(getActiveDrawText());
   function getGenerationDrawSets() {
     const rawDraws = parseDraws(getActiveDrawText());
     if (!isMultiBacktestMode()) return [{ label: getBacktestLimitLabel(), limit: getBacktestDraws().length, draws: getBacktestDraws() }];
@@ -19705,33 +19707,83 @@ if ('serviceWorker' in navigator) {
    const feedback=document.getElementById('quickCopyFeedback');
    const input=document.getElementById('quickManualColumnCount');
    const requested=Number(input.value);
-   const nums=[...new Set(buckets.flatMap(s=>[...s]))];
+   const nums=[...new Set(buckets.flatMap(s=>[...s]))].filter(n=>Number.isInteger(n)&&n>=1&&n<=39);
    if(mode!=='pillar'){
-     if(feedback)feedback.textContent='請先切換至柱碰模式，再使用手動分柱。';
+     if(feedback)feedback.textContent='請先切換至柱碰模式，再使用最佳連續過關分柱。';
      return;
    }
-   if(!Number.isInteger(requested)||requested<1||requested>39){
-     if(feedback)feedback.textContent='柱數請輸入 1～39 的整數。';
+   if(!Number.isInteger(requested)||requested<4||requested>39){
+     if(feedback)feedback.textContent='依四星過關規則，柱數必須輸入 4～39 的整數。';
      input.focus();return;
    }
    if(!nums.length){
-     if(feedback)feedback.textContent='請先選擇要分配的號碼。';
+     if(feedback)feedback.textContent='請先選擇要分配的號碼；未選號碼會視為摘除號碼。';
      return;
    }
    if(requested>nums.length){
-     if(feedback)feedback.textContent='目前已選 '+nums.length+' 支號碼，柱數不能超過已選號碼數，否則會有空柱。';
+     if(feedback)feedback.textContent='目前已選 '+nums.length+' 支號碼，柱數不能超過已選號碼數。';
      input.focus();return;
    }
-   // Fisher–Yates 洗牌後輪流分配，確保各柱數量差最多1支。
-   for(let i=nums.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[nums[i],nums[j]]=[nums[j],nums[i]];}
+   let draws=[];
+   try{
+     draws=typeof window.__quickGetOptimizationDraws==='function'?window.__quickGetOptimizationDraws():[];
+   }catch(err){draws=[];}
+   if(!Array.isArray(draws)||draws.length<2){
+     if(feedback)feedback.textContent='歷史資料不足，至少需要2期資料（最新一期會排除）才能回測。';
+     return;
+   }
+   const history=draws.slice(1).filter(d=>Array.isArray(d)&&d.length>=5);
+   if(!history.length){
+     if(feedback)feedback.textContent='排除最新一期後沒有可用的歷史開獎資料。';
+     return;
+   }
+   const selectedSet=new Set(nums);
+   const removed=new Set(Array.from({length:39},(_,i)=>i+1).filter(n=>!selectedSet.has(n)));
+   const evaluate=(groups)=>{
+     const owner=new Int8Array(40);owner.fill(-1);
+     groups.forEach((g,i)=>g.forEach(n=>{owner[n]=i;}));
+     let streak=0,totalPass=0,firstFail=-1;
+     for(let i=0;i<history.length;i++){
+       const draw=history[i].slice(0,5).map(Number);
+       const removedHits=draw.reduce((sum,n)=>sum+(removed.has(n)?1:0),0);
+       const pillarHits=draw.filter(n=>!removed.has(n)).map(n=>owner[n]);
+       const distinct=new Set(pillarHits).size;
+       const pass=(removedHits===1&&pillarHits.length===4&&distinct===4)||
+         (removedHits===0&&(distinct===4||distinct===5));
+       if(pass){totalPass++;if(firstFail===-1)streak++;}
+       else if(firstFail===-1)firstFail=i;
+     }
+     return {streak,totalPass};
+   };
+   const shuffle=a=>{
+     for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+     return a;
+   };
+   const makeGroups=()=>{
+     const pool=shuffle(nums.slice());
+     const groups=Array.from({length:requested},()=>[]);
+     pool.forEach((n,i)=>groups[i%requested].push(n));
+     return groups.map(g=>g.sort((a,b)=>a-b));
+   };
+   // 多次隨機搜尋；先最大化從上一期起的連續過關期數，再以整段歷史過關總期數破同分。
+   const attempts=2500;
+   let best=null,bestScore=null;
+   for(let attempt=0;attempt<attempts;attempt++){
+     const groups=makeGroups();
+     const score=evaluate(groups);
+     if(!bestScore||score.streak>bestScore.streak||
+       (score.streak===bestScore.streak&&score.totalPass>bestScore.totalPass)){
+       best=groups;bestScore=score;
+     }
+   }
    cols=requested;
-   buckets=Array.from({length:cols},()=>new Set());
-   nums.forEach((n,i)=>buckets[i%cols].add(n));
+   buckets=best.map(g=>new Set(g));
    activeCol=0;
    const legacySelect=document.getElementById('quickColumnCount');
    if(legacySelect&&requested>=2&&requested<=8)legacySelect.value=String(requested);
    ensureBuckets();renderTabs();renderGrid();refresh();
-   if(feedback)feedback.textContent='完成！已將 '+nums.length+' 支號碼隨機平均分配至 '+cols+' 柱；各柱分別 '+buckets.map(s=>s.size+'支').join('／')+'。';
+   const total=history.length;
+   if(feedback)feedback.textContent='最佳方案已部署：搜尋 '+attempts.toLocaleString()+' 組；從上一期起連續過關 '+bestScore.streak+' 期，回測 '+total+' 期共過關 '+bestScore.totalPass+' 期。三種四星條件合併計算；摘除號碼 '+removed.size+' 支。';
  });
  document.getElementById('quickRandomPairBtn').addEventListener('click',()=>{
    if(mode!=='pillar'){
