@@ -19794,26 +19794,33 @@ if ('serviceWorker' in navigator) {
    if(feedback)feedback.textContent=removed?'已取消 '+String(n).padStart(2,'0')+'。':'已加入 '+String(n).padStart(2,'0')+'；'+(mode==='pillar'?'目前柱位：第'+(activeCol+1)+'柱。':'');
    return true;
  };
- // 「開出N次」分組按鈕採雙向切換：第一次部署，重複點擊取消同一組號碼。
+ // 「開出N次」分組按鈕：以目前畫面實際部署狀態作雙向切換。
+ // 一鍵部署三柱後，分組號碼原本已分散在三柱；再次點擊時必須從各自所在柱位全部移除。
+ // 若整組尚未全部部署，則只把缺少的號碼加入目前作用中的柱位。
  window.quickPickDeployRankNumbers=function(rawNumbers){
-   const nums=[...new Set((Array.isArray(rawNumbers)?rawNumbers:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=39))];
+   const nums=[...new Set((Array.isArray(rawNumbers)?rawNumbers:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=39))].sort((a,b)=>a-b);
    if(!nums.length)return false;
    let removed=false;
    if(mode==='pillar'){
      ensureBuckets();
-     // 若這組號碼目前全在作用中的柱位，第二次點擊就整組取消。
-     const allInActiveColumn=nums.every(n=>buckets[activeCol].has(n));
-     if(allInActiveColumn){nums.forEach(n=>buckets[activeCol].delete(n));removed=true;}
-     else{nums.forEach(n=>{if(owner(n)<0)buckets[activeCol].add(n);});}
+     const allDeployed=nums.every(n=>owner(n)>=0);
+     if(allDeployed){
+       // 關鍵修正：不限定原部署柱位，逐一從目前實際所在的柱移除。
+       nums.forEach(n=>{const at=owner(n);if(at>=0)buckets[at].delete(n);});
+       removed=true;
+     }else{
+       // 未完整部署時，將尚未部署的號碼補進目前選定柱位。
+       nums.forEach(n=>{if(owner(n)<0)buckets[activeCol].add(n);});
+     }
      renderTabs();
    }else{
      const allSelected=nums.every(n=>selected.has(n));
      if(allSelected){nums.forEach(n=>selected.delete(n));removed=true;}
-     else{nums.forEach(n=>selected.add(n));}
+     else nums.forEach(n=>selected.add(n));
    }
    renderGrid();refresh();
    const feedback=document.getElementById('quickCopyFeedback');
-   if(feedback)feedback.textContent=(removed?'已取消部署：':'已部署：')+nums.map(n=>String(n).padStart(2,'0')).join('、')+(mode==='pillar'?'（第'+(activeCol+1)+'柱）':'')+'。';
+   if(feedback)feedback.textContent=(removed?'已取消部署：':'已部署／補齊：')+nums.map(n=>String(n).padStart(2,'0')).join('、')+(mode==='pillar'?'。':'。');
    return true;
  };
 
