@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="福運長紅" />
-  <link rel="manifest" href="./manifest-pillars.json?v=20261217" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261217" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261217" />
+  <link rel="manifest" href="./manifest-pillars.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./caishen-192.png" />
+  <link rel="apple-touch-icon" href="./caishen-192.png" />
 <style>
     :root {
       --bg: #0f172a;
@@ -1976,7 +1976,10 @@ body.quick-pillar-floating-on{padding-right:0}
         <div id="quickPillarSettings" class="quick-pillar-settings" hidden>
           <label for="quickColumnCount">柱數</label>
           <select id="quickColumnCount"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
-          <span class="quick-hint">先選柱位，再點號碼；每柱至少選1支。</span>
+          <label for="quickManualColumnCount" style="margin-left:8px">手動輸入 X 柱</label>
+          <input id="quickManualColumnCount" type="number" inputmode="numeric" min="1" max="39" step="1" value="3" aria-label="手動輸入柱數" style="width:68px;min-width:68px;padding:7px 8px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#f8fafc;font-weight:800;text-align:center">
+          <button type="button" class="quick-fast-btn" id="quickManualSpreadBtn">平均隨機分柱</button>
+          <span class="quick-hint">先選號碼，再輸入柱數；按「平均隨機分柱」會將全部已選號碼洗牌並平均分配。</span>
         </div>
         <div class="quick-fast-picks" aria-label="快速分類選號">
           <div class="quick-fast-row"><span class="quick-fast-label">頭數</span>
@@ -19698,6 +19701,38 @@ if ('serviceWorker' in navigator) {
    activeCol=0;selected.clear();ensureBuckets();renderTabs();renderGrid();refresh();
    if(feedback)feedback.textContent='已部署目前比較期數熱門排行：第1柱排名1～10、第2柱11～24、第3柱25～39。';
  });
+ document.getElementById('quickManualSpreadBtn').addEventListener('click',()=>{
+   const feedback=document.getElementById('quickCopyFeedback');
+   const input=document.getElementById('quickManualColumnCount');
+   const requested=Number(input.value);
+   const nums=[...new Set(buckets.flatMap(s=>[...s]))];
+   if(mode!=='pillar'){
+     if(feedback)feedback.textContent='請先切換至柱碰模式，再使用手動分柱。';
+     return;
+   }
+   if(!Number.isInteger(requested)||requested<1||requested>39){
+     if(feedback)feedback.textContent='柱數請輸入 1～39 的整數。';
+     input.focus();return;
+   }
+   if(!nums.length){
+     if(feedback)feedback.textContent='請先選擇要分配的號碼。';
+     return;
+   }
+   if(requested>nums.length){
+     if(feedback)feedback.textContent='目前已選 '+nums.length+' 支號碼，柱數不能超過已選號碼數，否則會有空柱。';
+     input.focus();return;
+   }
+   // Fisher–Yates 洗牌後輪流分配，確保各柱數量差最多1支。
+   for(let i=nums.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[nums[i],nums[j]]=[nums[j],nums[i]];}
+   cols=requested;
+   buckets=Array.from({length:cols},()=>new Set());
+   nums.forEach((n,i)=>buckets[i%cols].add(n));
+   activeCol=0;
+   const legacySelect=document.getElementById('quickColumnCount');
+   if(legacySelect&&requested>=2&&requested<=8)legacySelect.value=String(requested);
+   ensureBuckets();renderTabs();renderGrid();refresh();
+   if(feedback)feedback.textContent='完成！已將 '+nums.length+' 支號碼隨機平均分配至 '+cols+' 柱；各柱分別 '+buckets.map(s=>s.size+'支').join('／')+'。';
+ });
  document.getElementById('quickRandomPairBtn').addEventListener('click',()=>{
    if(mode!=='pillar'){
      const feedback=document.getElementById('quickCopyFeedback');
@@ -19721,10 +19756,16 @@ if ('serviceWorker' in navigator) {
  root.querySelectorAll('[data-qmode]').forEach(b=>b.addEventListener('click',()=>{
    mode=b.dataset.qmode;root.querySelectorAll('[data-qmode]').forEach(x=>x.classList.toggle('active',x===b));
    settings.hidden=mode!=='pillar';tabs.hidden=mode!=='pillar';floating.style.display=mode==='pillar'?'flex':'none';
-   if(mode==='pillar'){cols=Number(document.getElementById('quickColumnCount').value)||3;ensureBuckets();renderTabs();}
+   if(mode==='pillar'){
+     const manualInput=document.getElementById('quickManualColumnCount');
+     const manualValue=Number(manualInput?.value);
+     cols=Number.isInteger(manualValue)&&manualValue>=1&&manualValue<=39?manualValue:(Number(document.getElementById('quickColumnCount').value)||3);
+     ensureBuckets();renderTabs();
+   }
    renderGrid();refresh();
  }));
  document.getElementById('quickColumnCount').addEventListener('change',e=>{
+   const manualInput=document.getElementById('quickManualColumnCount');if(manualInput)manualInput.value=e.target.value;
    const old=buckets.flatMap(s=>[...s]);cols=Number(e.target.value)||3;buckets=Array.from({length:cols},()=>new Set());
    // 調整柱數時保留已選號碼，依序分派到現有柱位，每柱先分配一支再循環。
    old.forEach((n,i)=>buckets[i%cols].add(n));ensureBuckets();activeCol=0;renderTabs();renderGrid();refresh();
