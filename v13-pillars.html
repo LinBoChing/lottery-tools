@@ -1978,8 +1978,8 @@ body.quick-pillar-floating-on{padding-right:0}
           <select id="quickColumnCount"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
           <label for="quickManualColumnCount" style="margin-left:8px">手動輸入 X 柱</label>
           <input id="quickManualColumnCount" type="number" inputmode="numeric" min="1" max="39" step="1" value="3" aria-label="手動輸入柱數" style="width:68px;min-width:68px;padding:7px 8px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#f8fafc;font-weight:800;text-align:center">
-          <button type="button" class="quick-fast-btn" id="quickManualSpreadBtn">平均隨機分柱</button>
-          <span class="quick-hint">先選號碼（未選號碼視為摘除），輸入柱數後按此鍵；系統會排除最新一期，反覆回測三種四星過關條件，將連續過關期數最高的分柱方案部署到上方。</span>
+          <button type="button" class="quick-fast-btn" id="quickManualSpreadBtn">AI智慧摘除＋最佳分柱</button>
+          <span class="quick-hint">固定摘除最新一期5支，再從其餘號碼智慧挑選3～5支過熱號碼；剩餘號碼自動搜尋最佳X柱配置並部署。</span>
         </div>
         <div class="quick-fast-picks" aria-label="快速分類選號">
           <div class="quick-fast-row"><span class="quick-fast-label">頭數</span>
@@ -19707,72 +19707,93 @@ if ('serviceWorker' in navigator) {
    const feedback=document.getElementById('quickCopyFeedback');
    const input=document.getElementById('quickManualColumnCount');
    const requested=Number(input.value);
-   const nums=[...new Set(buckets.flatMap(s=>[...s]))].filter(n=>Number.isInteger(n)&&n>=1&&n<=39);
    if(mode!=='pillar'){
-     if(feedback)feedback.textContent='請先切換至柱碰模式，再使用最佳連續過關分柱。';
+     if(feedback)feedback.textContent='請先切換至柱碰模式，再使用 AI 智慧摘除。';
      return;
    }
    if(!Number.isInteger(requested)||requested<4||requested>39){
      if(feedback)feedback.textContent='依四星過關規則，柱數必須輸入 4～39 的整數。';
      input.focus();return;
    }
-   if(!nums.length){
-     if(feedback)feedback.textContent='請先選擇要分配的號碼；未選號碼會視為摘除號碼。';
+   let draws=[];
+   try{draws=typeof window.__quickGetOptimizationDraws==='function'?window.__quickGetOptimizationDraws():[];}catch(err){draws=[];}
+   draws=Array.isArray(draws)?draws.filter(d=>Array.isArray(d)&&d.length>=5).map(d=>d.slice(0,5).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=39)):[];
+   if(draws.length<3){
+     if(feedback)feedback.textContent='歷史資料不足，至少需要3期有效開獎資料才能執行智慧摘除。';
      return;
    }
+   const latest=[...new Set(draws[0])];
+   if(latest.length!==5){if(feedback)feedback.textContent='最新一期資料不是有效的5個不同號碼，請先檢查資料庫。';return;}
+   const fixedRemoved=new Set(latest);
+   const candidates=Array.from({length:39},(_,i)=>i+1).filter(n=>!fixedRemoved.has(n));
+   const windows=[5,10,20,33,50];
+   const available=Math.min(50,draws.length);
+   const useWindows=windows.filter(w=>available>=w);
+   const weights={5:0.30,10:0.25,20:0.20,33:0.15,50:0.10};
+   const raw=[];
+   for(const n of candidates){
+     const counts={};
+     for(const w of useWindows) counts[w]=draws.slice(0,w).reduce((sum,d)=>sum+(d.includes(n)?1:0),0);
+     let frequency=0,weightTotal=0;
+     for(const w of useWindows){frequency+=(counts[w]/w)/(5/39)*weights[w];weightTotal+=weights[w];}
+     frequency=weightTotal?frequency/weightTotal:1;
+     const shortRate=available>=5?counts[5]/5:counts[available]/available;
+     const midCount=draws.slice(10,Math.min(20,available)).reduce((sum,d)=>sum+(d.includes(n)?1:0),0);
+     const midLen=Math.max(0,Math.min(20,available)-10);
+     const midRate=midLen?midCount/midLen:shortRate;
+     const trend=shortRate-midRate;
+     let longestRun=0,run=0;
+     for(let i=0;i<available;i++){if(draws[i].includes(n)){run++;longestRun=Math.max(longestRun,run);}else run=0;}
+     // 以理論頻率為基準，將近期頻率、短期集中、升溫及連續出現轉成可比較的排序分數。
+     const score=frequency*60 + Math.max(0,trend)*100*20 + Math.min(longestRun,4)*5;
+     raw.push({n,score,frequency,trend,longestRun,counts});
+   }
+   const mean=raw.reduce((a,x)=>a+x.score,0)/raw.length;
+   const variance=raw.reduce((a,x)=>a+(x.score-mean)**2,0)/raw.length;
+   const sd=Math.sqrt(variance)||1;
+   raw.forEach(x=>x.z=(x.score-mean)/sd);
+   raw.sort((a,b)=>b.score-a.score||a.n-b.n);
+   // 至少摘除3支；第4、5支須有足夠高於候選池平均的過熱訊號。
+   let hotCount=3;
+   if(raw[3]&&raw[3].z>=0.35)hotCount=4;
+   if(raw[4]&&raw[4].z>=0.55)hotCount=5;
+   const hot=raw.slice(0,hotCount).map(x=>x.n);
+   const removed=new Set([...fixedRemoved,...hot]);
+   const nums=Array.from({length:39},(_,i)=>i+1).filter(n=>!removed.has(n));
    if(requested>nums.length){
-     if(feedback)feedback.textContent='目前已選 '+nums.length+' 支號碼，柱數不能超過已選號碼數。';
+     if(feedback)feedback.textContent='智慧摘除後剩 '+nums.length+' 支號碼，柱數不能超過剩餘號碼數。';
      input.focus();return;
    }
-   let draws=[];
-   try{
-     draws=typeof window.__quickGetOptimizationDraws==='function'?window.__quickGetOptimizationDraws():[];
-   }catch(err){draws=[];}
-   if(!Array.isArray(draws)||draws.length<2){
-     if(feedback)feedback.textContent='歷史資料不足，至少需要2期資料（最新一期會排除）才能回測。';
-     return;
-   }
-   const history=draws.slice(1).filter(d=>Array.isArray(d)&&d.length>=5);
-   if(!history.length){
-     if(feedback)feedback.textContent='排除最新一期後沒有可用的歷史開獎資料。';
-     return;
-   }
-   const selectedSet=new Set(nums);
-   const removed=new Set(Array.from({length:39},(_,i)=>i+1).filter(n=>!selectedSet.has(n)));
+   const history=draws.slice(1);
+   if(!history.length){if(feedback)feedback.textContent='排除最新一期後沒有可用的歷史開獎資料。';return;}
    const evaluate=(groups)=>{
      const owner=new Int8Array(40);owner.fill(-1);
      groups.forEach((g,i)=>g.forEach(n=>{owner[n]=i;}));
-     let streak=0,totalPass=0,firstFail=-1;
+     let streak=0,totalPass=0;
      for(let i=0;i<history.length;i++){
-       const draw=history[i].slice(0,5).map(Number);
+       const draw=history[i];
        const removedHits=draw.reduce((sum,n)=>sum+(removed.has(n)?1:0),0);
        const pillarHits=draw.filter(n=>!removed.has(n)).map(n=>owner[n]);
        const distinct=new Set(pillarHits).size;
        const pass=(removedHits===1&&pillarHits.length===4&&distinct===4)||
-         (removedHits===0&&(distinct===4||distinct===5));
-       if(pass){totalPass++;if(firstFail===-1)streak++;}
-       else if(firstFail===-1)firstFail=i;
+         (removedHits===0&&pillarHits.length===5&&(distinct===4||distinct===5));
+       if(pass){totalPass++;if(totalPass===i+1)streak++;}
      }
      return {streak,totalPass};
    };
-   const shuffle=a=>{
-     for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
-     return a;
-   };
+   const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
    const makeGroups=()=>{
      const pool=shuffle(nums.slice());
      const groups=Array.from({length:requested},()=>[]);
      pool.forEach((n,i)=>groups[i%requested].push(n));
      return groups.map(g=>g.sort((a,b)=>a-b));
    };
-   // 多次隨機搜尋；先最大化從上一期起的連續過關期數，再以整段歷史過關總期數破同分。
    const attempts=2500;
    let best=null,bestScore=null;
    for(let attempt=0;attempt<attempts;attempt++){
      const groups=makeGroups();
      const score=evaluate(groups);
-     if(!bestScore||score.streak>bestScore.streak||
-       (score.streak===bestScore.streak&&score.totalPass>bestScore.totalPass)){
+     if(!bestScore||score.streak>bestScore.streak||(score.streak===bestScore.streak&&score.totalPass>bestScore.totalPass)){
        best=groups;bestScore=score;
      }
    }
@@ -19782,8 +19803,9 @@ if ('serviceWorker' in navigator) {
    const legacySelect=document.getElementById('quickColumnCount');
    if(legacySelect&&requested>=2&&requested<=8)legacySelect.value=String(requested);
    ensureBuckets();renderTabs();renderGrid();refresh();
-   const total=history.length;
-   if(feedback)feedback.textContent='最佳方案已部署：搜尋 '+attempts.toLocaleString()+' 組；從上一期起連續過關 '+bestScore.streak+' 期，回測 '+total+' 期共過關 '+bestScore.totalPass+' 期。三種四星條件合併計算；摘除號碼 '+removed.size+' 支。';
+   const fmt=a=>a.slice().sort((x,y)=>x-y).map(n=>String(n).padStart(2,'0')).join('、');
+   const hotDetail=raw.slice(0,hotCount).map(x=>String(x.n).padStart(2,'0')+'('+x.score.toFixed(1)+')').join('、');
+   if(feedback)feedback.textContent='智慧摘除完成｜固定最新一期：'+fmt(latest)+'；AI過熱摘除'+hotCount+'支：'+hotDetail+'；總摘除'+removed.size+'支，保留'+nums.length+'支。已搜尋'+attempts.toLocaleString()+'組X柱；回測'+history.length+'期，連續過關'+bestScore.streak+'期、總過關'+bestScore.totalPass+'期。過熱分數只作歷史特徵排序，回測為目前配置的歷史配適，不代表下一期勝率。';
  });
  document.getElementById('quickRandomPairBtn').addEventListener('click',()=>{
    if(mode!=='pillar'){
