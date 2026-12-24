@@ -1979,6 +1979,7 @@ body.quick-pillar-floating-on{padding-right:0}
           <label for="quickManualColumnCount" style="margin-left:8px">手動輸入 X 柱</label>
           <input id="quickManualColumnCount" type="number" inputmode="numeric" min="1" max="39" step="1" value="3" aria-label="手動輸入柱數" style="width:68px;min-width:68px;padding:7px 8px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#f8fafc;font-weight:800;text-align:center">
           <button type="button" class="quick-fast-btn" id="quickManualSpreadBtn">AI智慧摘除＋最佳分柱</button>
+          <button type="button" class="quick-fast-btn" id="quickBestSpreadBtn">最佳分柱</button>
           <span class="quick-hint">固定摘除最新一期5支，再從其餘號碼智慧挑選3～5支過熱號碼；剩餘號碼自動搜尋最佳X柱配置並部署。</span>
         </div>
         <div class="quick-fast-picks" aria-label="快速分類選號">
@@ -19806,6 +19807,86 @@ if ('serviceWorker' in navigator) {
    const fmt=a=>a.slice().sort((x,y)=>x-y).map(n=>String(n).padStart(2,'0')).join('、');
    const hotDetail=raw.slice(0,hotCount).map(x=>String(x.n).padStart(2,'0')+'('+x.score.toFixed(1)+')').join('、');
    if(feedback)feedback.textContent='智慧摘除完成｜固定最新一期：'+fmt(latest)+'；AI過熱摘除'+hotCount+'支：'+hotDetail+'；總摘除'+removed.size+'支，保留'+nums.length+'支。已搜尋'+attempts.toLocaleString()+'組X柱；回測'+history.length+'期，連續過關'+bestScore.streak+'期、總過關'+bestScore.totalPass+'期。過熱分數只作歷史特徵排序，回測為目前配置的歷史配適，不代表下一期勝率。';
+ });
+ document.getElementById('quickBestSpreadBtn').addEventListener('click',()=>{
+   const feedback=document.getElementById('quickCopyFeedback');
+   const input=document.getElementById('quickManualColumnCount');
+   const requested=Number(input.value);
+   if(mode!=='pillar'){
+     if(feedback)feedback.textContent='請先切換至柱碰模式，再使用最佳分柱。';
+     return;
+   }
+   if(!Number.isInteger(requested)||requested<4||requested>39){
+     if(feedback)feedback.textContent='依四星過關規則，柱數必須輸入 4～39 的整數。';
+     input.focus();return;
+   }
+   // 只讀取使用者目前已選取的號碼；不執行智慧摘除，也不改變選號集合。
+   const nums=[...new Set(buckets.flatMap(set=>[...set]))]
+     .filter(n=>Number.isInteger(n)&&n>=1&&n<=39).sort((a,b)=>a-b);
+   if(!nums.length){
+     if(feedback)feedback.textContent='請先選取要分柱的號碼。';
+     return;
+   }
+   if(requested>nums.length){
+     if(feedback)feedback.textContent='目前選取 '+nums.length+' 支號碼，柱數不能超過已選號碼數。';
+     input.focus();return;
+   }
+   let draws=[];
+   try{draws=typeof window.__quickGetOptimizationDraws==='function'?window.__quickGetOptimizationDraws():[];}
+   catch(err){draws=[];}
+   draws=Array.isArray(draws)?draws.filter(d=>Array.isArray(d)&&d.length>=5)
+     .map(d=>d.slice(0,5).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=39)) : [];
+   if(draws.length<2){
+     if(feedback)feedback.textContent='歷史資料不足，至少需要2期有效開獎資料才能最佳分柱。';
+     return;
+   }
+   // 排除最新一期，與原本最佳分柱的四星規則一致；未選號碼視為使用者原本排除的號碼。
+   const history=draws.slice(1);
+   const selectedSet=new Set(nums);
+   const alreadyExcluded=new Set(Array.from({length:39},(_,i)=>i+1).filter(n=>!selectedSet.has(n)));
+   const evaluate=(groups)=>{
+     const owner=new Int8Array(40);owner.fill(-1);
+     groups.forEach((group,index)=>group.forEach(n=>{owner[n]=index;}));
+     let streak=0,totalPass=0;
+     for(let i=0;i<history.length;i++){
+       const draw=history[i];
+       const excludedHits=draw.reduce((sum,n)=>sum+(alreadyExcluded.has(n)?1:0),0);
+       const pillarHits=draw.filter(n=>!alreadyExcluded.has(n)).map(n=>owner[n]);
+       const distinct=new Set(pillarHits).size;
+       const pass=(excludedHits===1&&pillarHits.length===4&&distinct===4)||
+         (excludedHits===0&&pillarHits.length===5&&(distinct===4||distinct===5));
+       if(pass){totalPass++;if(i===streak)streak++;}
+     }
+     return {streak,totalPass};
+   };
+   const shuffle=array=>{
+     const a=array.slice();
+     for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+     return a;
+   };
+   const makeGroups=()=>{
+     const groups=Array.from({length:requested},()=>[]);
+     shuffle(nums).forEach((n,index)=>groups[index%requested].push(n));
+     return groups.map(group=>group.sort((a,b)=>a-b));
+   };
+   const attempts=2500;
+   let best=null,bestScore=null;
+   for(let i=0;i<attempts;i++){
+     const groups=makeGroups();
+     const score=evaluate(groups);
+     if(!bestScore||score.streak>bestScore.streak||
+       (score.streak===bestScore.streak&&score.totalPass>bestScore.totalPass)){
+       best=groups;bestScore=score;
+     }
+   }
+   // 僅改變柱位分配，所有已選號碼完整保留；不呼叫智慧摘除流程。
+   cols=requested;
+   buckets=best.map(group=>new Set(group));
+   activeCol=0;
+   const legacySelect=document.getElementById('quickColumnCount');
+   if(legacySelect&&requested>=2&&requested<=8)legacySelect.value=String(requested);
+   ensureBuckets();renderTabs();renderGrid();refresh();
+   if(feedback)feedback.textContent='最佳分柱完成｜完全依照目前已選 '+nums.length+' 支號碼搜尋 '+attempts.toLocaleString()+' 組；未執行任何額外摘除。排除最新一期後回測 '+history.length+' 期，從上一期起連續過關 '+bestScore.streak+' 期，總過關 '+bestScore.totalPass+' 期。';
  });
  document.getElementById('quickRandomPairBtn').addEventListener('click',()=>{
    if(mode!=='pillar'){
