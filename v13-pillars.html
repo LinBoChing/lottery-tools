@@ -1979,6 +1979,8 @@ body.quick-pillar-floating-on{padding-right:0}
           <label for="quickManualColumnCount" style="margin-left:8px">手動輸入 X 柱</label>
           <input id="quickManualColumnCount" type="number" inputmode="numeric" min="1" max="39" step="1" value="3" aria-label="手動輸入柱數" style="width:68px;min-width:68px;padding:7px 8px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#f8fafc;font-weight:800;text-align:center">
           <button type="button" class="quick-fast-btn" id="quickManualSpreadBtn">AI智慧摘除＋最佳分柱</button>
+          <label for="quickHotRemovalCount" style="margin-left:8px">智慧摘除支數（3～15；留空自動）</label>
+          <input id="quickHotRemovalCount" type="number" inputmode="numeric" min="3" max="15" step="1" placeholder="自動" aria-label="智慧摘除支數，留空自動" title="留空依原本 AI 自動判斷 3～5 支；設定 3～15 則固定摘除該數量" style="width:68px;min-width:68px;padding:7px 8px;border:1px solid #475569;border-radius:9px;background:#0b1220;color:#f8fafc;font-weight:800;text-align:center">
           <button type="button" class="quick-fast-btn" id="quickBestSpreadBtn">最佳分柱</button>
           <span class="quick-hint">固定摘除最新一期5支，再從其餘號碼智慧挑選3～5支過熱號碼；剩餘號碼自動搜尋最佳X柱配置並部署。</span>
         </div>
@@ -19706,6 +19708,8 @@ if ('serviceWorker' in navigator) {
  });
  document.getElementById('quickManualSpreadBtn').addEventListener('click',()=>{
    const feedback=document.getElementById('quickCopyFeedback');
+   if(feedback)feedback.textContent='正在分析過熱號碼並搜尋最佳分柱，請稍候…';
+   try{
    const input=document.getElementById('quickManualColumnCount');
    const requested=Number(input.value);
    if(mode!=='pillar'){
@@ -19730,6 +19734,10 @@ if ('serviceWorker' in navigator) {
    const windows=[5,10,20,33,50];
    const available=Math.min(50,draws.length);
    const useWindows=windows.filter(w=>available>=w);
+   if(available<3){
+     if(feedback)feedback.textContent='有效歷史資料不足，至少需要3期才能計算過熱分數。';
+     return;
+   }
    const weights={5:0.30,10:0.25,20:0.20,33:0.15,50:0.10};
    const raw=[];
    for(const n of candidates){
@@ -19738,7 +19746,9 @@ if ('serviceWorker' in navigator) {
      let frequency=0,weightTotal=0;
      for(const w of useWindows){frequency+=(counts[w]/w)/(5/39)*weights[w];weightTotal+=weights[w];}
      frequency=weightTotal?frequency/weightTotal:1;
-     const shortRate=available>=5?counts[5]/5:counts[available]/available;
+     const shortWindow=Math.min(5,available);
+     const shortCount=draws.slice(0,shortWindow).reduce((sum,d)=>sum+(d.includes(n)?1:0),0);
+     const shortRate=shortCount/shortWindow;
      const midCount=draws.slice(10,Math.min(20,available)).reduce((sum,d)=>sum+(d.includes(n)?1:0),0);
      const midLen=Math.max(0,Math.min(20,available)-10);
      const midRate=midLen?midCount/midLen:shortRate;
@@ -19754,10 +19764,22 @@ if ('serviceWorker' in navigator) {
    const sd=Math.sqrt(variance)||1;
    raw.forEach(x=>x.z=(x.score-mean)/sd);
    raw.sort((a,b)=>b.score-a.score||a.n-b.n);
-   // 至少摘除3支；第4、5支須有足夠高於候選池平均的過熱訊號。
+   // 預設維持原本 AI 自動判斷 3～5 支；手動輸入 3～15 時，固定採用指定支數。
+   const hotCountInput=document.getElementById('quickHotRemovalCount');
+   const hotCountRaw=hotCountInput?String(hotCountInput.value||'').trim():'';
    let hotCount=3;
-   if(raw[3]&&raw[3].z>=0.35)hotCount=4;
-   if(raw[4]&&raw[4].z>=0.55)hotCount=5;
+   if(hotCountRaw!==''){
+     const requestedHotCount=Number(hotCountRaw);
+     if(!Number.isInteger(requestedHotCount)||requestedHotCount<3||requestedHotCount>15){
+       if(feedback)feedback.textContent='智慧摘除支數只能設定 3～15 的整數；留空則依原本 AI 自動判斷。';
+       if(hotCountInput)hotCountInput.focus();
+       return;
+     }
+     hotCount=requestedHotCount;
+   }else{
+     if(raw[3]&&raw[3].z>=0.35)hotCount=4;
+     if(raw[4]&&raw[4].z>=0.55)hotCount=5;
+   }
    const hot=raw.slice(0,hotCount).map(x=>x.n);
    const removed=new Set([...fixedRemoved,...hot]);
    const nums=Array.from({length:39},(_,i)=>i+1).filter(n=>!removed.has(n));
@@ -19807,6 +19829,7 @@ if ('serviceWorker' in navigator) {
    const fmt=a=>a.slice().sort((x,y)=>x-y).map(n=>String(n).padStart(2,'0')).join('、');
    const hotDetail=raw.slice(0,hotCount).map(x=>String(x.n).padStart(2,'0')+'('+x.score.toFixed(1)+')').join('、');
    if(feedback)feedback.textContent='智慧摘除完成｜固定最新一期：'+fmt(latest)+'；AI過熱摘除'+hotCount+'支：'+hotDetail+'；總摘除'+removed.size+'支，保留'+nums.length+'支。已搜尋'+attempts.toLocaleString()+'組X柱；回測'+history.length+'期，連續過關'+bestScore.streak+'期、總過關'+bestScore.totalPass+'期。過熱分數只作歷史特徵排序，回測為目前配置的歷史配適，不代表下一期勝率。';
+   }catch(err){console.error('智慧摘除＋最佳分柱失敗：',err);if(feedback)feedback.textContent='執行失敗：'+(err&&err.message?err.message:'未知錯誤')+'。請確認開獎資料後再試。';}
  });
  document.getElementById('quickBestSpreadBtn').addEventListener('click',()=>{
    const feedback=document.getElementById('quickCopyFeedback');
